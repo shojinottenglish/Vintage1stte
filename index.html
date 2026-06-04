@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English Grammar Quest</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #0f172a; color: #f8fafc; }
+        .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .option-btn { transition: all 0.2s; }
+        .option-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4); }
+        .timer-container { width: 100%; height: 8px; background-color: #334155; border-radius: 4px; overflow: hidden; margin-bottom: 20px; }
+        .timer-bar { height: 100%; width: 100%; transition: width 1s linear; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div id="app-container" class="w-full max-w-3xl">
+    <div id="app-container" class="w-full max-w-2xl">
+        
+        <!-- Home Screen -->
+        <div id="home-screen" class="glass-panel rounded-2xl p-8 text-center shadow-2xl">
+            <h1 class="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400 mb-2">English Grammar Quest</h1>
+            <p class="text-gray-400 mb-8">不定詞・動名詞・分詞マスターへの道 (最新問題版)</p>
+            
+            <div class="space-y-4">
+                <button onclick="startLevel('PART A')" class="w-full py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 rounded-xl font-bold text-lg shadow-lg transform hover:scale-105 transition">PART A: 4択空所補充 (53問)</button>
+                <button onclick="startLevel('PART B&C')" class="w-full py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 rounded-xl font-bold text-lg shadow-lg transform hover:scale-105 transition">PART B & C: 並べ替え (28問)</button>
+                <button onclick="startLevel('PART D-G')" class="w-full py-4 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 rounded-xl font-bold text-lg shadow-lg transform hover:scale-105 transition">PART D - G: 誤り指摘・同意表現 (10問)</button>
+                <button onclick="startLevel('ALL')" class="w-full py-4 mt-4 border-2 border-indigo-500 text-indigo-400 hover:bg-indigo-500/20 rounded-xl font-bold text-lg shadow-lg transform hover:scale-105 transition">ALL STAGES (ランダム50問)</button>
+            </div>
+            <p class="text-xs text-gray-500 mt-6">ルール: 制限時間20秒。ライフ3つ。正解で偏差値+2。</p>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="hidden glass-panel rounded-2xl p-6 shadow-2xl relative overflow-hidden">
+            <div class="flex justify-between items-center mb-4 text-sm font-semibold text-gray-300 border-b border-gray-700 pb-2">
+                <div id="lives-display" class="text-xl">❤️❤️❤️</div>
+                <div id="question-counter">Question 1 / 10</div>
+                <div>偏差値: <span id="hensachi-display" class="text-indigo-400 text-xl font-bold drop-shadow-md">0</span></div>
+            </div>
+            
+            <div class="timer-container">
+                <div id="timer-bar" class="timer-bar bg-green-500"></div>
+            </div>
+
+            <div id="question-text" class="mb-8 min-h-[120px] flex flex-col justify-center">
+                <!-- Question will be loaded here -->
+            </div>
+            
+            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Options will be loaded here -->
+            </div>
+            
+            <!-- Feedback Overlay -->
+            <div id="feedback-overlay" class="hidden absolute inset-0 bg-slate-900/95 flex items-center justify-center p-6 z-10 backdrop-blur-sm">
+                <div class="text-center w-full max-w-xl">
+                    <h2 id="feedback-title" class="text-4xl font-bold mb-4 drop-shadow-md"></h2>
+                    <div id="feedback-detail" class="mb-8 text-lg"></div>
+                    <button onclick="processNext()" class="px-10 py-4 bg-indigo-600 hover:bg-indigo-500 rounded-full font-bold text-xl shadow-lg transition transform hover:scale-105">Next <i class="fas fa-arrow-right ml-2"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="hidden glass-panel rounded-2xl p-8 text-center shadow-2xl">
+            <h2 id="result-title" class="text-4xl font-bold mb-6 drop-shadow-lg"></h2>
+            <div id="result-message" class="text-xl text-gray-300 mb-8 leading-relaxed"></div>
+            <button onclick="goHome()" class="px-8 py-4 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold text-lg shadow-lg transition">タイトルへ戻る</button>
+        </div>
+
+    </div>
+
+    <script>
+        // ----------------------------------------------------------------------
+        // クイズデータ (PART A - G すべて網羅)
+        // ----------------------------------------------------------------------
+        const quizData = [
+            // ================= PART A =================
+            { step: 'PART A', id: '(1)', type: 'fill', text: 'You should go to Tokyo Dome (　　　) a baseball game.', options: ['with seeing', 'to seeing', 'see', 'to see'], answer: 'to see' },
+            { step: 'PART A', id: '(2)', type: 'fill', text: 'It was careless (　　　) her front door unlocked all last night.', options: ['for her leaving', 'of her to leave', 'of her leave', 'for her to leave'], answer: 'of her to leave' },
+            { step: 'PART A', id: '(3)', type: 'fill', text: 'Mary is easy (　　　).', options: ['to work with', 'to work', 'to work with you', 'to work with her'], answer: 'to work with' },
+            { step: 'PART A', id: '(4)', type: 'fill', text: 'His grandfather lived (　　　) ninety-two and was the head of the company for many years.', options: ['being', 'to be', 'for being', 'till he would be'], answer: 'to be' },
+            { step: 'PART A', id: '(5)', type: 'fill', text: 'Caesar entered the town (　　　) that the enemy had already fled.', options: ['found', 'only to be found', 'only to find', 'of finding'], answer: 'only to find' },
+            { step: 'PART A', id: '(6)', type: 'fill', text: 'I\'m not sure whether we\'ll be able to buy the house, but we hope (　　　).', options: ['it', 'to', 'do', 'that'], answer: 'to' },
+            { step: 'PART A', id: '(7)', type: 'fill', text: 'The boy turned on his father\'s computer, though he had been told (　　　).', options: ['to not', 'to do not', 'not do it', 'not to'], answer: 'not to' },
+            { step: 'PART A', id: '(8)', type: 'fill', text: 'The girl was so kind (　　　) me to the station.', options: ['that it takes', 'in order to take', 'as to take', 'for taking'], answer: 'as to take' },
+            { step: 'PART A', id: '(9)', type: 'fill', text: 'I\'m going to study harder (　　　) pass my exams in June.', options: ['for to', 'so to', 'in order to', 'in order that'], answer: 'in order to' },
+            { step: 'PART A', id: '(10)', type: 'fill', text: 'Last night I heard my sister (　　　) with you on the phone.', options: ['talks', 'be talking', 'to talk', 'talk'], answer: 'talk' },
+            { step: 'PART A', id: '(11)', type: 'fill', text: 'The president of the company announced today that a new store is (　　　) next year.', options: ['to be building', 'to be built', 'built', 'building'], answer: 'to be built' },
+            { step: 'PART A', id: '(12)', type: 'fill', text: 'If you (　　　) your dream, you must study much harder.', options: ['are realizing', 'are to realize', 'are realized', 'would be realize'], answer: 'are to realize' },
+            { step: 'PART A', id: '(13)', type: 'fill', text: 'The food was delicious, (　　　) the wine. The guests must have enjoyed the party.', options: ['the less', 'as far as', 'to say nothing of', 'on behalf of'], answer: 'to say nothing of' },
+            { step: 'PART A', id: '(14)', type: 'fill', text: 'Strange (　　　), I didn\'t really enjoy the musical.', options: ['said', 'say', 'saying', 'to say'], answer: 'to say' },
+            { step: 'PART A', id: '(15)', type: 'fill', text: 'To (　　　) the truth, I still haven\'t finished my homework.', options: ['say', 'mention', 'speak', 'tell'], answer: 'tell' },
+            { step: 'PART A', id: '(16)', type: 'fill', text: 'He is fond of (　　　) soccer.', options: ['to play', 'play', 'playing', 'played'], answer: 'playing' },
+            { step: 'PART A', id: '(17)', type: 'fill', text: 'When I had dinner with Tom, I got angry at (　　　) on his cell phone throughout the meal.', options: ['his talking', 'he talking', 'he talks', 'he talked'], answer: 'his talking' },
+            { step: 'PART A', id: '(18)', type: 'fill', text: 'I am ashamed (　　　) kind to the old woman on the train.', options: ['not of having been', 'of having not been', 'of having been not', 'of not having been'], answer: 'of not having been' },
+            { step: 'PART A', id: '(19)', type: 'fill', text: 'The line is dead. There is no use (　　　) to use the phone.', options: ['trying', 'have to try', 'to try', 'be trying'], answer: 'trying' },
+            { step: 'PART A', id: '(20)', type: 'fill', text: 'There is no point (　　　) an expensive personal computer if you never use it.', options: ['to have', 'for having', 'with having', 'in having'], answer: 'in having' },
+            { step: 'PART A', id: '(21)', type: 'fill', text: 'She is not used to (　　　) formal letters.', options: ['writing', 'written', 'writes', 'write'], answer: 'writing' },
+            { step: 'PART A', id: '(22)', type: 'fill', text: 'She did not object (　　　) late at night.', options: ['to my working', 'my working', 'me work', 'to me work'], answer: 'to my working' },
+            { step: 'PART A', id: '(23)', type: 'fill', text: 'When it comes (　　　), John is definitely the best in class.', options: ['to run', 'for run', 'to running', 'for running'], answer: 'to running' },
+            { step: 'PART A', id: '(24)', type: 'fill', text: 'What do you say (　　　) tennis on Sunday?', options: ['for playing', 'about play', 'to play', 'to playing'], answer: 'to playing' },
+            { step: 'PART A', id: '(25)', type: 'fill', text: 'People often have great (　　　) my handwriting.', options: ['reading trouble', 'trouble reading', 'trouble to read', 'reading to trouble'], answer: 'trouble reading' },
+            { step: 'PART A', id: '(26)', type: 'fill', text: 'They are very busy (　　　) their homework, aren\'t they?', options: ['to do', 'to doing', 'doing', 'being done'], answer: 'doing' },
+            { step: 'PART A', id: '(27)', type: 'fill', text: 'There is (　　　) when John will show up.', options: ['not to tell', 'no telling', 'not telling', 'telling not'], answer: 'no telling' },
+            { step: 'PART A', id: '(28)', type: 'fill', text: 'She didn\'t mean to make him feel like (　　　).', options: ['crying', 'cried', 'to cry', 'cry'], answer: 'crying' },
+            { step: 'PART A', id: '(29)', type: 'fill', text: '(　　　), she smiled quietly to herself.', options: ['To hearing the news', 'Of hearing the news', 'On hearing the news', 'With the news hearing'], answer: 'On hearing the news' },
+            { step: 'PART A', id: '(30)', type: 'fill', text: '(　　　) trying to make a decision, it is important to keep a proper sense of priority.', options: ['During', 'At', 'By', 'In'], answer: 'In' },
+            { step: 'PART A', id: '(31)', type: 'fill', text: 'Don\'t make any noise near the (　　　) baby.', options: ['sleeper', 'sleep', 'slept', 'sleeping'], answer: 'sleeping' },
+            { step: 'PART A', id: '(32)', type: 'fill', text: '"Do you know that Chris had a skiing accident?" "Yes. He has a (　　　) leg, but I think he\'ll be OK."', options: ['broken', 'breaking', 'broke', 'break'], answer: 'broken' },
+            { step: 'PART A', id: '(33)', type: 'fill', text: 'Yesterday a friend of mine (　　　) in China came to Tokyo to attend a meeting.', options: ['lives', 'lived', 'to live', 'living'], answer: 'living' },
+            { step: 'PART A', id: '(34)', type: 'fill', text: 'The language (　　　) in New Zealand is mainly English.', options: ['speaking', 'be speaking', 'spoken', 'be spoken'], answer: 'spoken' },
+            { step: 'PART A', id: '(35)', type: 'fill', text: 'There was an expensive watch (　　　) in the locker room.', options: ['to have left', 'left', 'to be leaving', 'leaving'], answer: 'left' },
+            { step: 'PART A', id: '(36)', type: 'fill', text: 'Please remain (　　　) for a couple of minutes.', options: ['to seat', 'in seat', 'seating', 'seated'], answer: 'seated' },
+            { step: 'PART A', id: '(37)', type: 'fill', text: 'I am sorry to have kept you (　　　).', options: ['waited', 'waiting', 'to wait', 'wait'], answer: 'waiting' },
+            { step: 'PART A', id: '(38)', type: 'fill', text: 'You should keep the door (　　　) at all times.', options: ['to lock', 'lock', 'locking', 'locked'], answer: 'locked' },
+            { step: 'PART A', id: '(39)', type: 'fill', text: 'I was glad to see birds (　　　) in the blue sky.', options: ['were highly flying', 'to fly high', 'highly fly', 'flying high'], answer: 'flying high' },
+            { step: 'PART A', id: '(40)', type: 'fill', text: 'I saw the injured schoolboys (　　　) to the hospital.', options: ['carrying', 'be carried', 'to be carried', 'carried'], answer: 'carried' },
+            { step: 'PART A', id: '(41)', type: 'fill', text: 'Though he had tried to run away secretly, he was (　　　) out of the house.', options: ['seen coming', 'seeing coming', 'seen come', 'seeing to come'], answer: 'seen coming' },
+            { step: 'PART A', id: '(42)', type: 'fill', text: 'I couldn\'t make myself (　　　) because the room was terribly noisy.', options: ['to hear', 'hear', 'hearing', 'heard'], answer: 'heard' },
+            { step: 'PART A', id: '(43)', type: 'fill', text: '(　　　) exactly the same job, he understands my situation better.', options: ['Doing', 'For doing', 'That we are doing', 'Doing as'], answer: 'Doing' },
+            { step: 'PART A', id: '(44)', type: 'fill', text: '(　　　) how to study, the students decided to visit their advisor in his office.', options: ['Not to knowing', 'To not knowing', 'Knowing not to', 'Not knowing'], answer: 'Not knowing' },
+            { step: 'PART A', id: '(45)', type: 'fill', text: '(　　　) the joke before, I didn\'t find it funny the second time.', options: ['Hear', 'Heard', 'Having heard', 'Hearing'], answer: 'Having heard' },
+            { step: 'PART A', id: '(46)', type: 'fill', text: '(　　　) the night before, the road was muddy.', options: ['Having rained', 'It being rained', 'It having rained', 'Having been rained'], answer: 'It having rained' },
+            { step: 'PART A', id: '(47)', type: 'fill', text: 'There (　　　) no available information on the crime, the police asked the mass media for cooperation.', options: ['being', 'is', 'seems', 'having'], answer: 'being' },
+            { step: 'PART A', id: '(48)', type: 'fill', text: '(　　　) from the airplane, the lake looks like a huge doughnut.', options: ['Seen', 'Seeing', 'See', 'Having seen'], answer: 'Seen' },
+            { step: 'PART A', id: '(49)', type: 'fill', text: 'All things (　　　), we have done a good job.', options: ['to consider', 'considered', 'considering', 'consider'], answer: 'considered' },
+            { step: 'PART A', id: '(50)', type: 'fill', text: '(　　　) your love of the outdoors, I am really surprised that you decided to live in the city rather than in the countryside.', options: ['Considerate', 'Considerable', 'Considered', 'Considering'], answer: 'Considering' },
+            { step: 'PART A', id: '(51)', type: 'fill', text: '(　　　) cars, I\'ve got an environmentally-friendly one.', options: ['Talking to', 'To be spoken', 'To talk', 'Speaking of'], answer: 'Speaking of' },
+            { step: 'PART A', id: '(52)', type: 'fill', text: 'With summer (　　　), medical experts have made recommendations to prevent sunburn.', options: ['has approached', 'is approaching', 'approaches', 'approaching'], answer: 'approaching' },
+            { step: 'PART A', id: '(53)', type: 'fill', text: 'The thief was taken away with his (　　　) behind his back.', options: ['hands tying', 'hands tied', 'tied hands', 'tying hands'], answer: 'hands tied' },
+
+            // ================= PART B & C =================
+            { step: 'PART B&C', id: '(54)', type: 'order', text: '私の将来の目標は高校で英語を教えることです。<br>My future goal (to / at / high school / English / is / teach).', options: ['is to teach English at high school', 'is teach to English at high school', 'to is teach English at high school', 'is to English teach at high school'], answer: 'is to teach English at high school' },
+            { step: 'PART B&C', id: '(55)', type: 'order', text: 'その計画をいつ始めるかもっと真剣に議論すべきだ。<br>(be / should / start / the project / to / when) discussed more seriously.', options: ['When to start the project should be', 'When should to start the project be', 'When to the project start should be', 'When the project to start should be'], answer: 'When to start the project should be' },
+            { step: 'PART B&C', id: '(56)', type: 'order', text: '母語と大きく異なる外国語を学ぶことは容易ではない。<br>It\'s (a foreign language / easy / learn / not / to) which is very different from your own language.', options: ['not easy to learn a foreign language', 'easy not to learn a foreign language', 'not to easy learn a foreign language', 'to not easy learn a foreign language'], answer: 'not easy to learn a foreign language' },
+            { step: 'PART B&C', id: '(57)', type: 'order', text: 'レースの終盤になって，彼はとてもスピードを保てそうもないことに気づいた。<br>As he approached the end of the race, he (found / hard / his / it / maintain / speed / to).', options: ['found it hard to maintain his speed', 'found hard it to maintain his speed', 'found it to hard maintain his speed', 'found hard to maintain his speed it'], answer: 'found it hard to maintain his speed' },
+            { step: 'PART B&C', id: '(58)', type: 'order', text: '子どもはみんな，遊び相手をしてくれるペットが必要だ。<br>Every kid (have / with / a pet / to play / should).', options: ['should have a pet to play with', 'should have a pet with to play', 'have should a pet to play with', 'should to play with have a pet'], answer: 'should have a pet to play with' },
+            { step: 'PART B&C', id: '(59)', type: 'order', text: '彼は目を覚ますと，見知らぬ人々に囲まれているのに気づいた。<br>He (strange / to / people / by / awoke / surrounded / himself / find).', options: ['awoke to find himself surrounded by strange people', 'awoke to find surrounded himself by strange people', 'awoke himself to find surrounded by strange people', 'awoke to himself find surrounded by strange people'], answer: 'awoke to find himself surrounded by strange people' },
+            { step: 'PART B&C', id: '(60)', type: 'order', text: 'あひるの子は成長して美しい白鳥になった。<br>The duckling (grown / up / be / has / to) a beautiful swan.', options: ['has grown up to be', 'has up grown to be', 'grown up has to be', 'has to be grown up'], answer: 'has grown up to be' },
+            { step: 'PART B&C', id: '(61)', type: 'order', text: '彼女は子どもたちにボートの近くで泳がないように注意した。<br>She (to / the / warned / not / children / swim / near) the boats.', options: ['warned the children not to swim near', 'warned the children to not swim near', 'warned not the children to swim near', 'not warned the children to swim near'], answer: 'warned the children not to swim near' },
+            { step: 'PART B&C', id: '(62)', type: 'order', text: '母親は，スージーが一人で家にいるのは危険だと反対した。<br>Her mother objected that it is (stay / to / her / on / home / for / dangerous / Susie) own.', options: ['dangerous for Susie to stay home on her', 'dangerous to Susie for stay home on her', 'for Susie dangerous to stay home on her', 'dangerous for Susie stay to home on her'], answer: 'dangerous for Susie to stay home on her' },
+            { step: 'PART B&C', id: '(63)', type: 'order', text: '彼女はあまりかんしゃくを起こさないほうがよいでしょう。<br>It would be better (her temper / for / not / lose / her / to) so often.', options: ['for her not to lose her temper', 'for her to not lose her temper', 'not for her to lose her temper', 'for not her to lose her temper'], answer: 'for her not to lose her temper' },
+            { step: 'PART B&C', id: '(64)', type: 'order', text: 'この問題は複雑で，私はどこから手をつけたらよいかわからない。<br>This problem (complex / for / is / me / to / too) know where to start.', options: ['is too complex for me to', 'too is complex for me to', 'is complex too for me to', 'is too complex to for me'], answer: 'is too complex for me to' },
+            { step: 'PART B&C', id: '(65)', type: 'order', text: 'この家は私たちが住めるだけの広さがある。<br>This house is (enough / for / in / large / us / live / to).', options: ['large enough for us to live in', 'enough large for us to live in', 'large enough to for us live in', 'large for us enough to live in'], answer: 'large enough for us to live in' },
+            { step: 'PART B&C', id: '(66)', type: 'order', text: '時勢に遅れないように，新聞に毎日，目を通すようにしている。<br>I make it a rule to read the newspapers every day (as / to fall / not / times / behind / so / the).', options: ['so as not to fall behind the times', 'as so not to fall behind the times', 'not so as to fall behind the times', 'so not as to fall behind the times'], answer: 'so as not to fall behind the times' },
+            { step: 'PART B&C', id: '(67)', type: 'order', text: '手紙を封筒に入れて投函してくれさえすればよいのだ。<br>All (have / to / you / put / is / do / the) letter in an envelope and mail it.', options: ['you have to do is put the', 'you have do to is put the', 'you to have do is put the', 'have you to do is put the'], answer: 'you have to do is put the' },
+            { step: 'PART B&C', id: '(68)', type: 'order', text: 'この課題は遅くとも水曜日には提出してください。<br>This assignment is (at / be / by / submitted / the / to / Wednesday) latest.', options: ['to be submitted by Wednesday at the', 'be to submitted by Wednesday at the', 'to submitted be by Wednesday at the', 'to be submitted at the by Wednesday'], answer: 'to be submitted by Wednesday at the' },
+            { step: 'PART B&C', id: '(69)', type: 'order', text: 'そのバスに乗り遅れると30分待つことになる。<br>(for / the bus / missing / half / waiting / means) an hour.', options: ['Missing the bus means waiting for half', 'Waiting the bus means missing for half', 'Missing the bus waiting means for half', 'Missing means waiting for the bus half'], answer: 'Missing the bus means waiting for half' },
+            { step: 'PART B&C', id: '(70)', type: 'order', text: '彼女の表情から，彼女は子ども扱いされるのが嫌いなのだとわかる。<br>Her expression shows that she (child / like / treated / dislikes / being / a).', options: ['dislikes being treated like a child', 'being dislikes treated like a child', 'dislikes being treating like a child', 'dislikes treated being like a child'], answer: 'dislikes being treated like a child' },
+            { step: 'PART B&C', id: '(71)', type: 'order', text: '彼は20年前に有名な俳優だったことを誇りにしている。<br>(been / proud / 20 years ago / having / of / is / he / a well-known actor).', options: ['He is proud of having been a well-known actor 20 years ago', 'He is proud having of been a well-known actor 20 years ago', 'He is of proud having been a well-known actor 20 years ago', 'He proud is of having been a well-known actor 20 years ago'], answer: 'He is proud of having been a well-known actor 20 years ago' },
+            { step: 'PART B&C', id: '(72)', type: 'order', text: '彼女にそれをするなと言ってもむだである。［１語不要］<br>It is (do / to / use / no / telling / useless / not / her) it.', options: ['no use telling her not to do', 'useless telling her not to do', 'no use to tell her not to do', 'no use telling not her to do'], answer: 'no use telling her not to do' },
+            { step: 'PART B&C', id: '(73)', type: 'order', text: '私は人前で話すのには不慣れです。［１語不要］<br>I\'m (in / not / public / speaking / to / accustomed / speak).', options: ['not accustomed to speaking in public', 'not accustomed to speak in public', 'accustomed not to speaking in public', 'not accustomed speaking to in public'], answer: 'not accustomed to speaking in public' },
+            { step: 'PART B&C', id: '(74)', type: 'order', text: '彼は学生の質問すべてに答えるのに苦労した。<br>He (all / answering / difficulty / had / questions / the) asked by the students.', options: ['had difficulty answering all the questions', 'had difficulty to answer all the questions', 'difficulty had answering all the questions', 'had answering difficulty all the questions'], answer: 'had difficulty answering all the questions' },
+            { step: 'PART B&C', id: '(75)', type: 'order', text: '私はいつも宿題をするのに２時間を費やす。<br>I usually (hours / my / doing / spend / two / homework).', options: ['spend two hours doing my homework', 'spend two hours to do my homework', 'doing my homework spend two hours', 'two hours spend doing my homework'], answer: 'spend two hours doing my homework' },
+            { step: 'PART B&C', id: '(76)', type: 'order', text: '喫煙が健康に悪いことは言うまでもない。<br>It (for / smoking / saying / goes / bad / without / is / that) one\'s health.', options: ['goes without saying that smoking is bad for', 'without saying goes that smoking is bad for', 'goes without saying smoking is that bad for', 'goes saying without that smoking is bad for'], answer: 'goes without saying that smoking is bad for' },
+            { step: 'PART B&C', id: '(77)', type: 'order', text: '雲の向こうから光がさしている。<br>(behind / light / coming / is / there / from) the clouds.', options: ['There is light coming from behind', 'There is coming light from behind', 'Light is there coming from behind', 'There coming is light from behind'], answer: 'There is light coming from behind' },
+            { step: 'PART B&C', id: '(78)', type: 'order', text: 'We thought (to try / he must / been crazy / dangerous jump / have / such a) but he accomplished it successfully.', options: ['he must have been crazy to try such a dangerous jump', 'he must been have crazy to try such a dangerous jump', 'he have must been crazy to try such a dangerous jump', 'he must have crazy been to try such a dangerous jump'], answer: 'he must have been crazy to try such a dangerous jump' },
+            { step: 'PART B&C', id: '(79)', type: 'order', text: 'This question is (answer / difficult / than / to / more) that one.', options: ['more difficult to answer than', 'more difficult answer to than', 'difficult more to answer than', 'more to difficult answer than'], answer: 'more difficult to answer than' },
+            { step: 'PART B&C', id: '(80)', type: 'order', text: 'This guidebook makes (countries / decide / easier / for / it / to / to / us / visit / which).', options: ['it easier for us to decide which countries to visit', 'it for us easier to decide which countries to visit', 'easier it for us to decide which countries to visit', 'it easier for us decide to which countries to visit'], answer: 'it easier for us to decide which countries to visit' },
+            { step: 'PART B&C', id: '(81)', type: 'order', text: 'The key (to / not / was / found / be) anywhere.', options: ['was not to be found', 'was to not be found', 'not was to be found', 'was not be to found'], answer: 'was not to be found' },
+
+            // ================= PART D - G =================
+            { step: 'PART D-G', id: '(82)', type: 'error', text: 'I ①look forward ②to see you ③in Japan ④sometime soon.', options: ['1', '2', '3', '4'], answer: '2' },
+            { step: 'PART D-G', id: '(83)', type: 'error', text: '①As you know, Microsoft ②developed a computer ③operating system ④calling Windows.', options: ['1', '2', '3', '4'], answer: '4' },
+            { step: 'PART D-G', id: '(84)', type: 'error', text: 'I had no ①difficulty in making ②myself ③understand in English when I ④went to America last summer.', options: ['1', '2', '3', '4'], answer: '3' },
+            { step: 'PART D-G', id: '(85)', type: 'fill', text: '【同意文完成】<br>He was very happy when he heard the news.<br>He was very happy (　　　) the news.', options: ['to hear', 'hearing of', 'that heard', 'for hearing'], answer: 'to hear' },
+            { step: 'PART D-G', id: '(86)', type: 'fill', text: '【同意文完成】<br>It seems that she went back to her hometown yesterday.<br>She seems (　　　) back to her hometown yesterday.', options: ['to have gone', 'that she went', 'to go', 'having gone'], answer: 'to have gone' },
+            { step: 'PART D-G', id: '(87)', type: 'fill', text: '【同意文完成】<br>They are so rich that they can travel abroad every year by ship.<br>They are rich (　　　) travel abroad every year by ship.', options: ['enough to', 'so as to', 'too rich to', 'such as to'], answer: 'enough to' },
+            { step: 'PART D-G', id: '(88)', type: 'fill', text: '【同意文完成】<br>They made me read a newspaper every day.<br>I (　　　) read a newspaper every day.', options: ['was made to', 'made to be', 'am made to', 'have made to'], answer: 'was made to' },
+            { step: 'PART D-G', id: '(89)', type: 'fill', text: '【同意文完成】<br>It goes without saying that health is more important than wealth.<br>(　　　), health is more important than wealth.', options: ['Needless to say', 'Not to mention', 'To say nothing', 'Not saying'], answer: 'Needless to say' },
+            { step: 'PART D-G', id: '(90)', type: 'fill', text: '【適語補充】<br>バッグを失くしたんだが，さらに悪いことにその中にお金がすべて入っていたんだ。<br>I lost my bag, and (　　　) matters worse it had all my money in it.', options: ['to make', 'what is', 'what was', 'making of'], answer: 'to make' },
+            { step: 'PART D-G', id: '(91)', type: 'fill', text: '【書き換え】<br>Nobodyで始まる英文に書きかえなさい。<br>It is said that nobody knew the truth.<br>=(　　　)', options: ['Nobody is said to have known the truth.', 'Nobody is said to know the truth.', 'Nobody was said to have known the truth.', 'Nobody has said to know the truth.'], answer: 'Nobody is said to have known the truth.' }
+        ];
+
+        // ----------------------------------------------------------------------
+        // ゲームロジック
+        // ----------------------------------------------------------------------
+        let currentQuestions = [];
+        let currentQuestionIndex = 0;
+        let hensachi = 0;
+        let lives = 3;
+        let timerInterval;
+        let timeLeft = 20;
+
+        function startLevel(stepFilter) {
+            document.getElementById('home-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+
+            if (stepFilter === 'ALL') {
+                // ALLの場合はスライスせずに全115問を出題
+                currentQuestions = [...quizData].sort(() => Math.random() - 0.5);
+            } else {
+                // 各STEPもスライスせずにその章の問題を全問出題
+                currentQuestions = quizData.filter(q => q.step === stepFilter).sort(() => Math.random() - 0.5);
+            }
+
+            currentQuestionIndex = 0;
+            hensachi = 0;
+            lives = 3;
+            updateHensachiDisplay();
+            updateLivesDisplay();
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if (currentQuestionIndex >= currentQuestions.length) {
+                endGame(true);
+                return;
+            }
+
+            const q = currentQuestions[currentQuestionIndex];
+            document.getElementById('question-counter').innerText = `Question ${currentQuestionIndex + 1} / ${currentQuestions.length}`;
+            
+            // 問題文HTMLの生成
+            let questionHtml = `<div class="text-xl font-bold mb-3 text-indigo-300 drop-shadow-sm">${q.id}</div>`;
+            if (q.type === 'fill') {
+                questionHtml += `<div class="text-2xl font-medium leading-relaxed">${q.text.replace('(　　　)', '<span class="inline-block w-20 border-b-4 border-indigo-400 mx-2 shadow-sm"></span>')}</div>`;
+            } else if (q.type === 'error') {
+                questionHtml += `<div class="text-xl font-medium leading-relaxed">${q.text}</div>`;
+            } else if (q.type === 'order') {
+                questionHtml += `<div class="text-lg mb-2 text-gray-400 font-bold">次の語句を並べ替えて英文を完成させなさい：</div>`;
+                questionHtml += `<div class="text-xl font-medium leading-relaxed">${q.text}</div>`;
+            }
+            document.getElementById('question-text').innerHTML = questionHtml;
+
+            // 選択肢の生成
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+            
+            // 選択肢をシャッフル（ただしError指摘のような 1,2,3,4 の場合はシャッフルしない）
+            let shuffledOptions = [...q.options];
+            if (q.type !== 'error') {
+                shuffledOptions.sort(() => Math.random() - 0.5);
+            }
+
+            shuffledOptions.forEach((option, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn w-full text-left p-4 bg-indigo-800/60 hover:bg-indigo-600 rounded-xl transition duration-200 border border-indigo-500/50 hover:border-indigo-300 focus:outline-none focus:ring-4 focus:ring-indigo-400 text-lg font-medium';
+                
+                // エラー問題の場合は「○番が誤り」という表示にする
+                if (q.type === 'error') {
+                    btn.innerText = `[ ${option} ] の部分が誤り`;
+                } else if (q.type === 'order') {
+                    btn.innerText = option;
+                } else {
+                    btn.innerText = `${index + 1}. ${option}`;
+                }
+                
+                btn.onclick = () => checkAnswer(option);
+                optionsContainer.appendChild(btn);
+            });
+
+            startTimer();
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeLeft = 20;
+            updateTimerDisplay();
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeout();
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const bar = document.getElementById('timer-bar');
+            if (bar) {
+                const percentage = (timeLeft / 20) * 100;
+                bar.style.width = `${percentage}%`;
+                
+                if (timeLeft > 10) {
+                    bar.className = 'timer-bar bg-green-500';
+                } else if (timeLeft > 5) {
+                    bar.className = 'timer-bar bg-yellow-400';
+                } else {
+                    bar.className = 'timer-bar bg-red-500';
+                }
+            }
+        }
+
+        function getFullSentence(q) {
+            if(q.type === 'fill') {
+                return q.text.replace('(　　　)', `<span class="text-yellow-300 font-bold border-b-2 border-yellow-300 px-2 mx-1">${q.answer}</span>`);
+            } else if (q.type === 'error') {
+                return `${q.text}<br><span class="text-gray-400 text-sm mt-3 block">誤りの箇所:</span> <span class="text-yellow-300 font-bold text-xl">[ ${q.answer} ] 番</span>`;
+            } else if (q.type === 'order') {
+                return `${q.text.split('<br>')[0]}<br><span class="text-yellow-300 font-bold mt-2 block bg-black/30 p-2 rounded">${q.answer}</span>`;
+            }
+            return `${q.text}<br>正解: <span class="text-yellow-300 font-bold">${q.answer}</span>`;
+        }
+
+        function getExplanation(step) {
+            switch(step) {
+                case 'PART A': return '【空所補充】不定詞、動名詞、分詞の形と意味を正確に把握することがカギです。使役動詞や知覚動詞の後の形、イディオム表現に注意しましょう。';
+                case 'PART B&C': return '【並べ替え】文型（SVOCなど）を意識し、修飾語句の塊（不定詞句や分詞句など）をどこに置くかを考えながら意味の通る英文を組み立てましょう。';
+                case 'PART D-G': return '【誤り指摘・書き換え】文法的に不自然な形を見抜く力が必要です。時制のズレ（完了不定詞 to have V.p.p.など）や受動・能動の関係に特に気をつけましょう。';
+                default: return '文法のルールを確認して復習しましょう！';
+            }
+        }
+
+        function handleTimeout() {
+            lives--;
+            updateLivesDisplay();
+            const q = currentQuestions[currentQuestionIndex];
+            showFeedback(false, true, getFullSentence(q), getExplanation(q.step));
+        }
+
+        function checkAnswer(selectedOption) {
+            clearInterval(timerInterval);
+            const q = currentQuestions[currentQuestionIndex];
+            const isCorrect = (selectedOption === q.answer);
+
+            if (isCorrect) {
+                hensachi += 2;
+                updateHensachiDisplay();
+            } else {
+                lives--;
+                updateLivesDisplay();
+            }
+
+            showFeedback(isCorrect, false, getFullSentence(q), getExplanation(q.step));
+        }
+
+        function showFeedback(isCorrect, isTimeout, correctAnswerText, explanationText) {
+            const overlay = document.getElementById('feedback-overlay');
+            const title = document.getElementById('feedback-title');
+            const detail = document.getElementById('feedback-detail');
+            
+            overlay.classList.remove('hidden');
+            
+            if (isCorrect) {
+                title.innerText = "Correct! 正解！";
+                title.className = "text-5xl font-extrabold text-green-400 mb-6 drop-shadow-lg";
+            } else {
+                if (isTimeout) {
+                    title.innerText = "Time Over...";
+                } else {
+                    title.innerText = "Wrong... 不正解";
+                }
+                title.className = "text-5xl font-extrabold text-red-500 mb-6 drop-shadow-lg";
+            }
+            
+            detail.innerHTML = `
+                <div class="mb-6 text-xl text-left bg-gray-800/80 p-6 rounded-xl border border-gray-600 shadow-inner">
+                    <p class="text-gray-400 text-sm mb-2 font-bold uppercase tracking-wider">完成文 / 正解</p>
+                    <div class="leading-relaxed font-medium">${correctAnswerText}</div>
+                </div>
+                <div class="text-left bg-indigo-900/70 p-5 rounded-xl border border-indigo-500/50 shadow-md">
+                    <p class="text-indigo-300 text-sm mb-2 font-bold"><i class="fas fa-lightbulb mr-2 text-yellow-300"></i>ワンポイント解説</p>
+                    <p class="text-base text-gray-200 leading-relaxed">${explanationText}</p>
+                </div>
+            `;
+        }
+
+        function updateHensachiDisplay() {
+            const display = document.getElementById('hensachi-display');
+            if (display) display.innerText = hensachi;
+        }
+
+        function updateLivesDisplay() {
+            const display = document.getElementById('lives-display');
+            if (display) {
+                let hearts = '';
+                for(let i=0; i<3; i++) {
+                    hearts += (i < lives) ? '❤️' : '🖤';
+                }
+                display.innerText = hearts;
+            }
+        }
+
+        function processNext() {
+            document.getElementById('feedback-overlay').classList.add('hidden');
+            if (lives <= 0) {
+                endGame(false);
+            } else {
+                currentQuestionIndex++;
+                loadQuestion();
+            }
+        }
+
+        function endGame(isCleared) {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            
+            const title = document.getElementById('result-title');
+            const message = document.getElementById('result-message');
+            
+            if (isCleared && lives > 0) {
+                title.innerText = "合格おめでとう！\nSTAGE CLEARED!";
+                title.className = "text-4xl md:text-5xl font-extrabold text-yellow-400 mb-8 drop-shadow-xl whitespace-pre-line";
+                message.innerHTML = `素晴らしい成績です！全問突破しました！<br><br>最終偏差値: <span class="text-5xl font-black text-white ml-2 drop-shadow-md">${hensachi}</span><br><br>残りライフ: <span class="text-2xl">${'❤️'.repeat(lives)}</span>`;
+            } else {
+                title.innerText = "GAME OVER";
+                title.className = "text-5xl font-black text-red-500 mb-8 drop-shadow-xl";
+                message.innerHTML = `ライフがなくなりました...<br><br>最終偏差値: <span class="text-5xl font-black text-white ml-2 drop-shadow-md">${hensachi}</span><br><br>もう一度チャレンジしよう！`;
+            }
+        }
+
+        function goHome() {
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('home-screen').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
